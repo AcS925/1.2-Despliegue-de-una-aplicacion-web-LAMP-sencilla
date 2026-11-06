@@ -46,6 +46,70 @@ chown -R www-data:www-data /var/www/html
 # Instalamos MySQL Server
 apt install mysql-server -y
 ```
+Hay que tener en cuenta que como este script es el de la práctica 1.1, tendríamos en este caso que reemplazar el /var/www/html por var/www/lamp-practica
+
+En el archivo de configuración haremos lo mismo:
+```
+<VirtualHost *:80>
+    #ServerName www.example.com
+    ServerAdmin webmaster@localhost
+    DocumentRoot /var/www/lamp-practica/
+    DirectoryIndex index.php index.html
+
+    <Directory /var/www/html>
+        AllowOverride All
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/error.log
+    CustomLog ${APACHE_LOG_DIR}/access.log combined
+</VirtualHost>
+```
+
+Script para el despliegue de la aplicación adaptado a la práctica actual:
+```
+#!/bin/bash
+
+set -ex
+
+APP_DIR="/var/www/lamp-practica"
+
+# Comprobamos que los servicios necesarios están instalados y activos
+systemctl is-active --quiet apache2
+systemctl is-active --quiet mysql
+
+# Creamos el directorio de la aplicación
+mkdir -p "$APP_DIR"
+
+# Copiamos los archivos PHP de la aplicación
+cp -r ../src/. "$APP_DIR/"
+
+# Configuramos el propietario y los permisos
+chown -R www-data:www-data "$APP_DIR"
+find "$APP_DIR" -type d -exec chmod 755 {} \;
+find "$APP_DIR" -type f -exec chmod 644 {} \;
+
+# Configuracios el acceso a través de Apache
+cat > /etc/apache2/conf-available/lamp-practica.conf <<'EOF'
+Alias /lamp-practica /var/www/lamp-practica
+
+<Directory /var/www/lamp-practica>
+    Options FollowSymLinks
+    AllowOverride All
+    Require all granted
+</Directory>
+EOF
+
+# Activamos la configuración de Apache
+a2enconf lamp-practica
+
+# Comprobamos que la configuración de Apache es correcta
+apache2ctl configtest
+
+# Recargamos Apache
+systemctl reload apache2
+
+echo "Despliegue de la aplicación LAMP completado correctamente."
+```
 Vamos a introducir un usuario para probar que funciona:
 ![alt text](capturas/insercion.png)
 
